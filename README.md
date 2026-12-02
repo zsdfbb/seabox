@@ -373,7 +373,7 @@ cargo test -- --nocapture           # 显示 stdout
 | 2 | Linux 完整进程隔离（7 种 namespace + mount ns + 动态 seccomp + 网络隔离） | ✅ 已完成 |
 | 2b | IP 级网络过滤（eBPF / nftables） | ⏸️ 已搁置（待 Phase 4 评估） |
 | 3 | macOS 支持（Seatbelt） | ✅ 已完成 |
-| 4 | CodeWhale 集成 + HTTP API | 💡 计划中（HTTP API 经调研后暂缓，倾向本地 helper / Crate API 接入） |
+| 4 | [YuShan](https://github.com/zsdfbb/YuShan) 集成 + HTTP API | 💡 计划中（协同对象为 YuShan——Rust agent 运行时，以 crate 依赖消费 seabox；HTTP API 经调研后暂缓，倾向 Crate API 接入） |
 
 详见 [docs/development-phases.md](docs/development-phases.md)。
 

@@ -4,7 +4,7 @@
 
 ## 项目概述
 
-一个为 **AI Agent 工具**（Claude Code、CodeWhale、Cursor……）设计的 Rust 沙箱。当 Agent 执行 shell 命令或修改文件时，本工具在 OS 层面强制施加文件系统与进程限制，**无需容器运行时**。目标是 **bubblewrap 的功能超集 + Landlock 文件系统 ACL**。
+一个为 **AI Agent 工具**（Claude Code、YuShan、Cursor……）设计的 Rust 沙箱。当 Agent 执行 shell 命令或修改文件时，本工具在 OS 层面强制施加文件系统与进程限制，**无需容器运行时**。目标是 **bubblewrap 的功能超集 + Landlock 文件系统 ACL**。
 
 > 核心理念：Agent 每次执行命令都应默认受限。用户不需要对每个命令弹窗做判断——配置一次策略，Agent 自动遵守。
 
@@ -40,7 +40,7 @@ Agent 会代表用户频繁执行 shell 命令、修改文件、运行构建。�
 - ✅ **Phase 2**：7 种命名空间隔离（User/IPC/Mount/PID/Net/UTS/Cgroup，含 `--unshare-mnt` / `--bind` / `--ro-bind` / `--tmpfs`）+ 动态 seccomp（`--seccomp-deny-nr` / `--seccomp-filter-fd`）+ 网络隔离与 loopback 控制（`--allow-network` / `--share-net`）
 - ⏸️ **Phase 2b**：IP 级网络过滤（原计划 eBPF aya，已搁置待 Phase 4 时重新评估）
 - ✅ **Phase 3**：macOS Seatbelt 支持（SBPL + `sandbox-exec`，三预设 + 12 个 `--mac-*` flag；Linux 行为零变化）
-- 🚧 **Phase 4**：CodeWhale 集成（**集成对象：个人 fork 版 CodeWhale**，入口 `Integration/CodeWhale` → `/home/zs/Develop/CodeWhale_seabox`，origin `zsdfbb/CodeWhale_seabox`，非上游）+ HTTP API（2026-08 调研后 HTTP API 暂缓——HTTP sandbox API 是"远程 microVM/容器沙箱"市场的标配，与本项目"本地 OS 沙箱"定位不符，详见 `docs/development-phases.md`）
+- 🚧 **Phase 4**：YuShan 协同集成（**协同对象：[YuShan](https://github.com/zsdfbb/YuShan)**——Rust agent 运行时，入口 `${HOME}/Develop/YuShan`，origin `zsdfbb/YuShan`；由 YuShan 以 crate 依赖消费 seabox）+ HTTP API（2026-08 调研后 HTTP API 暂缓——HTTP sandbox API 是"远程 microVM/容器沙箱"市场的标配，与本项目"本地 OS 沙箱"定位不符，详见 `docs/development-phases.md`）。历史：CodeWhale 个人 fork 库级集成已完成（2026-08-22），不再继续演进
 
 ## 文档索引
 
@@ -59,7 +59,7 @@ Agent 会代表用户频繁执行 shell 命令、修改文件、运行构建。�
 | [docs/adr/0006-spawn-api-business-pid.md](docs/adr/0006-spawn-api-business-pid.md) | ADR 006：spawn API + business-pid 回传（SCM_CREDENTIALS） |
 | [docs/arch/phase2-wrapup/](docs/arch/phase2-wrapup/) | Phase 2 收尾设计：`--allow-network` 方案、四方案对比、ADR、review |
 | [docs/arch/mount-namespace/](docs/arch/mount-namespace/) | mount ns 设计：`--unshare-mnt` / `--bind` / `--ro-bind` / `--tmpfs`、ADR、review |
-| [docs/arch/codewhale-integration/](docs/arch/codewhale-integration/) | Phase 4：CodeWhale（个人 fork）库级集成（context + design + 阶段 0 spawn 详细设计 + ADR 006，2026-08-14） |
+| [docs/arch/codewhale-integration/](docs/arch/codewhale-integration/) | 历史：CodeWhale（个人 fork）库级集成（context + design + 阶段 0 spawn 详细设计 + ADR 006，2026-08-14；已完成冻结） |
 | [docs/learned.md](docs/learned.md) | 跨会话经验教训（踩坑记录） |
 | [CONTEXT.md](CONTEXT.md) | 领域词汇表 |
 
@@ -86,7 +86,7 @@ seabox/
 │   ├── arch/
 │   │   ├── phase2-wrapup/      # --allow-network 设计
 │   │   ├── mount-namespace/    # mount ns 设计（--unshare-mnt / --bind / --ro-bind / --tmpfs）
-│   │   └── codewhale-integration/  # Phase 4：CodeWhale（个人 fork）库级集成（context + design）
+│   │   └── codewhale-integration/  # 历史：CodeWhale（个人 fork）库级集成（context + design）
 │   ├── design-final/
 │   │   └── seccomp-deny-message.md
 │   ├── design-plans/completed/
@@ -252,4 +252,5 @@ echo "$out"
 ## 外部引用
 
 - 优先在 ${HOME}/OpenSrc 下查看第三方项目源码。
-- Phase 4 集成对象为 **CodeWhale 个人 fork**（`Integration/CodeWhale` → `${HOME}/Develop/CodeWhale_seabox`，origin `zsdfbb/CodeWhale_seabox`），非上游仓库——集成、删除后端、改测试均只针对该 fork。
+- Phase 4 协同对象为 **YuShan**（`${HOME}/Develop/YuShan`，origin `zsdfbb/YuShan`）——Rust agent 运行时，以 crate 依赖消费 seabox。
+  历史：CodeWhale 个人 fork 集成（`Integration/CodeWhale` → `${HOME}/Develop/CodeWhale_seabox`，origin `zsdfbb/CodeWhale_seabox`）已完成并冻结，不再演进。

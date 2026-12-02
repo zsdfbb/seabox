@@ -33,7 +33,7 @@
 > **搁置决策**（参考 `docs/arch/ebpf-network-filtering/context.md`）：
 > 本地 Agent 开发场景的网络隔离需求为二态（全有/全无），`unshare(CLONE_NEWNET)` + lo UP/DOWN 已覆盖威胁模型。
 > eBPF 网络过滤的维护成本（aya 依赖 + cgroup v2 + CAP_BPF）当前没有对应的场景驱动。
-> 如果 Phase 4（CodeWhale 云/容器集成）产生"仅允许特定 IP"的精确需求时再评估。
+> 如果 Phase 4（YuShan 集成）或后续云/容器场景产生"仅允许特定 IP"的精确需求时再评估。
 
 选项：
 - **eBPF 路线**（原计划）：aya + `BPF_PROG_TYPE_CGROUP_SOCK_ADDR` connect 拦截 + `BPF_MAP_TYPE_LPM_TRIE` 白名单 IP 前缀
@@ -53,7 +53,30 @@ Phase 2b 原与 Phase 3、4 并行，现明确降级为 Phase 4 的前置依赖�
 
 设计见 `docs/arch/macos-seatbelt/`（context 实测基线 + design 主设计稿，关键技术决策见 design.md 附录 A）。
 
-## Phase 4 — CodeWhale 集成（✅ 库级后端集成已完成；HTTP API 仍暂缓）
+## Phase 4 — YuShan 协同集成（💡 计划中；HTTP API 仍暂缓）
+
+**当前协同对象：[YuShan](https://github.com/zsdfbb/YuShan)**——一个用 Rust 写的 agent 运行时
+（`${HOME}/Develop/YuShan`，origin `zsdfbb/YuShan`）。YuShan 的定位是"只做 agent 骨架"，
+安全边界交给 seabox；集成方向与 CodeWhale 相反：**由 YuShan 以 crate 依赖消费 seabox**，
+在 `bash` / `bash_bg` / 搜索二进制等执行路径上施加沙箱。seabox 侧只提供库 API，
+不定义沙箱抽象层，不跨动态库边界传 trait object（静态链接）。
+
+- [ ] **切片 ①：YuShan 接入（独立可交付）**：`tools-basic` 以可选 feature 启用 seabox，
+      未启用时行为逐字节不变；`bash` / `bash_bg` / 搜索二进制走 `Sandbox::spawn`，
+      `Plan` 模式下以只读策略（`workspace:ro`）运行。
+      现状与设计见 YuShan 仓库 `docs/arch/plan-mode/context.md`（决策 5 + 切片 ①）。
+- [ ] **后续**：按 YuShan 的实际需求补齐 API（超时、结构化拒绝、business-pid 回传等已在阶段 0 就绪）。
+
+> **2026-08-14 决策：HTTP API 暂缓（维持）。** 调研结论：
+> HTTP sandbox API（OpenSandbox、E2B、Daytona……）是"远程 microVM/容器沙箱"市场的标配，
+> 与本项目"本地 OS 沙箱（Landlock + seccomp + ns）"的威胁模型不匹配——加入该生态需要容器/K8s + 注入 daemon，
+> 现有消费者不会连本地 daemon。若日后做"嵌入 Agent 框架"的接入，优先考虑 **MCP tool server** 而非 HTTP。
+> Phase 4 现聚焦 **YuShan 协同集成**（YuShan 以 crate 依赖消费 seabox），HTTP API 不在本期范围。
+
+### 历史：CodeWhale 库级集成（✅ 已完成，2026-08-22；不再继续演进）
+
+> 2026-11 起 Phase 4 的协同对象改为 YuShan。以下 CodeWhale 集成成果保留作为历史记录，
+> 相关设计文档（`docs/arch/codewhale-integration/`）与 `Integration/CodeWhale` 不再继续演进。
 
 以 **crate 依赖（库级）** 方式集成进 CodeWhale，替换并删除 Linux bwrap 后端，
 覆盖后台非 tty / 后台 tty / 前台（经 job table）**三条** seabox 化执行路径。
@@ -85,12 +108,6 @@ Phase 2b 原与 Phase 3、4 并行，现明确降级为 Phase 4 的前置依赖�
       sandbox/seabox/shell 新增用例全绿；tui lib 基线 9 失败（reasoning-effort 8 + unicode 1，fork 现状）保留；
       integration/pty 各有 1 个与 HEAD 基线相同的环境挂；`rg -n 'bwrap|prefer_bwrap' crates/tui` 为空
 
-> **2026-08-14 决策：HTTP API 暂缓（维持）。** 调研结论：
-> HTTP sandbox API（OpenSandbox、E2B、Daytona……）是"远程 microVM/容器沙箱"市场的标配，
-> 与本项目"本地 OS 沙箱（Landlock + seccomp + ns）"的威胁模型不匹配——加入该生态需要容器/K8s + 注入 daemon，
-> 现有消费者不会连本地 daemon。若日后做"嵌入 Agent 框架"的接入，优先考虑 **MCP tool server** 而非 HTTP。
-> Phase 4 现聚焦 **CodeWhale 库级集成**（`docs/arch/codewhale-integration/`），HTTP API 不在本期范围。
-
 ## 阶段依赖关系
 
 ```
@@ -99,4 +116,4 @@ Phase 1 (✅) ──→ Phase 2 (✅) ──→ Phase 3 ──→ Phase 4
                      └── 收尾（已完成）：mount ns + NETLINK lo UP
 ```
 
-Phase 2b 从"独立并行分支"改为"Phase 4 的前置依赖"：只有当 Phase 4 云/容器集成启动且有 IP 级过滤的具体需求时，才重新评估 eBPF 或 nftables 方案。
+Phase 2b 从"独立并行分支"改为"Phase 4 的前置依赖"：只有当后续集成出现 IP 级过滤的具体需求时，才重新评估 eBPF 或 nftables 方案。
